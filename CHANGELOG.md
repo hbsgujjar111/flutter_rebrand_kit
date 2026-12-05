@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.1
+
+### Fixed
+- **iOS: white screen before the splash after migrating from `flutter_native_splash`.** That package leaves a full-screen `LaunchBackground` image view (a 1x1 PNG) in `LaunchScreen.storyboard`. The view is opaque, so it covered the splash color set by this tool and showed the old color (often white) instead. The tool now removes that image view, its constraints, its `<image>` resource and `LaunchBackground.imageset`, and prints a line when it does. The logo view is kept, so the splash looks the same. Projects that never used `flutter_native_splash` are not affected.
+
+---
+
 ## 1.3.0
 
 ### Added
@@ -17,6 +24,10 @@
 ### Changed
 - Without `splash_dark_color`, the dark theme keeps the configured splash color (it does not fall back to black).
 - `SplashService.generateNativeSplash` accepts optional named arguments for dark mode and branding. Existing calls keep working.
+- The CLI banner shows v1.3.0.
+
+### Known limitations
+See the *Known limitations* section of the README.
 
 ---
 

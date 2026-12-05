@@ -1,4 +1,4 @@
-// Fixture-based tests for flutter_rebrand_kit 1.3.0.
+// Fixture-based tests for flutter_rebrand_kit 1.3.1.
 //
 // Every test builds a tiny Flutter-like project inside a temporary directory,
 // switches the working directory to it (the tool works on paths relative to
@@ -1364,6 +1364,118 @@ android {
       );
       final updated = read('ios/Runner/Base.lproj/LaunchScreen.storyboard');
       expect(updated, isNot(contains('image="BrandingImage"')));
+      expect(updated, contains('red="0.11765"'));
+    });
+
+    // The launch screen flutter_native_splash leaves behind: an opaque
+    // full-screen `LaunchBackground` image view that hides the view's own
+    // background color.
+    const nativeSplashStoryboard = r'''
+<document>
+  <scenes>
+    <scene>
+      <view key="view" contentMode="scaleToFill" id="Ze5-6b-2t3">
+        <subviews>
+          <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleToFill" image="LaunchBackground" translatesAutoresizingMaskIntoConstraints="NO" id="tWc-Dq-wcI"/>
+          <imageView opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="center" image="LaunchImage" translatesAutoresizingMaskIntoConstraints="NO" id="YRO-k0-Ey4"></imageView>
+        </subviews>
+        <color key="backgroundColor" red="1" green="1" blue="1" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+        <constraints>
+          <constraint firstItem="YRO-k0-Ey4" firstAttribute="leading" secondItem="Ze5-6b-2t3" secondAttribute="leading" id="3T2-ad-Qdv"/>
+          <constraint firstItem="tWc-Dq-wcI" firstAttribute="bottom" secondItem="Ze5-6b-2t3" secondAttribute="bottom" id="RPx-PI-7Xg"/>
+          <constraint firstItem="tWc-Dq-wcI" firstAttribute="top" secondItem="Ze5-6b-2t3" secondAttribute="top" id="SdS-ul-q2q"/>
+          <constraint firstAttribute="trailing" secondItem="tWc-Dq-wcI" secondAttribute="trailing" id="Swv-Gf-Rwn"/>
+          <constraint firstAttribute="trailing" secondItem="YRO-k0-Ey4" secondAttribute="trailing" id="TQA-XW-tRk"/>
+          <constraint firstItem="YRO-k0-Ey4" firstAttribute="bottom" secondItem="Ze5-6b-2t3" secondAttribute="bottom" id="duK-uY-Gun"/>
+          <constraint firstItem="tWc-Dq-wcI" firstAttribute="leading" secondItem="Ze5-6b-2t3" secondAttribute="leading" id="kV7-tw-vXt"/>
+          <constraint firstItem="YRO-k0-Ey4" firstAttribute="top" secondItem="Ze5-6b-2t3" secondAttribute="top" id="xPn-NY-SIU"/>
+        </constraints>
+      </view>
+    </scene>
+  </scenes>
+  <resources>
+    <image name="LaunchImage" width="1152" height="1152"/>
+    <image name="LaunchBackground" width="1" height="1"/>
+  </resources>
+</document>
+''';
+
+    void writeNativeSplashLeftovers() {
+      write(
+        'ios/Runner/Base.lproj/LaunchScreen.storyboard',
+        nativeSplashStoryboard,
+      );
+      const set = 'ios/Runner/Assets.xcassets/LaunchBackground.imageset';
+      write('$set/Contents.json', '{}');
+      write('$set/background.png', 'old 1x1 background');
+      write('$set/darkbackground.png', 'old 1x1 dark background');
+    }
+
+    test('iOS: flutter_native_splash leftovers no longer cover the color', () {
+      writeLogo();
+      writeNativeSplashLeftovers();
+
+      void run() => SplashService.generateNativeSplash(
+        'logo.png',
+        '#0F0F0F',
+        darkHexColor: '#0F0F0F',
+      );
+      run();
+
+      final updated = read('ios/Runner/Base.lproj/LaunchScreen.storyboard');
+      expect(updated, isNot(contains('image="LaunchBackground"')));
+      expect(updated, isNot(contains('<image name="LaunchBackground"')));
+      expect(updated, isNot(contains('tWc-Dq-wcI')));
+      expect(
+        dirExists('ios/Runner/Assets.xcassets/LaunchBackground.imageset'),
+        isFalse,
+      );
+
+      // The logo view and its constraints are kept.
+      expect(updated, contains('image="LaunchImage"'));
+      expect('YRO-k0-Ey4'.allMatches(updated).length, 5);
+
+      // The background now comes from the view color.
+      expect(
+        updated,
+        contains('<color key="backgroundColor" name="LaunchBackground"/>'),
+      );
+      expect(updated, contains('<namedColor name="LaunchBackground">'));
+      expect(
+        fileExists(
+          'ios/Runner/Assets.xcassets/LaunchBackground.colorset/Contents.json',
+        ),
+        isTrue,
+      );
+
+      // A second run changes nothing.
+      run();
+      expect(read('ios/Runner/Base.lproj/LaunchScreen.storyboard'), updated);
+    });
+
+    test('iOS: leftovers are removed without a dark color too', () {
+      writeLogo();
+      writeNativeSplashLeftovers();
+
+      SplashService.generateNativeSplash('logo.png', '#0F0F0F');
+
+      final updated = read('ios/Runner/Base.lproj/LaunchScreen.storyboard');
+      expect(updated, isNot(contains('LaunchBackground')));
+      expect(updated, contains('red="0.05882" green="0.05882" blue="0.05882"'));
+      expect(
+        dirExists('ios/Runner/Assets.xcassets/LaunchBackground.imageset'),
+        isFalse,
+      );
+    });
+
+    test('iOS: an unrelated storyboard keeps its image views', () {
+      writeLogo();
+      write('ios/Runner/Base.lproj/LaunchScreen.storyboard', fullStoryboard);
+
+      SplashService.generateNativeSplash('logo.png', '#1E1E2E');
+
+      final updated = read('ios/Runner/Base.lproj/LaunchScreen.storyboard');
+      expect(updated, contains('image="LaunchImage"'));
       expect(updated, contains('red="0.11765"'));
     });
 

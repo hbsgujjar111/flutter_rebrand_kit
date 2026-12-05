@@ -130,7 +130,7 @@ play_store:
 
 ---
 
-## Known limitations (v1.3.0)
+## Known limitations (v1.3.1)
 
 - **No dry-run or rollback yet.** Commit before running. (Planned for 1.4.0.)
 - **Flavors:** no per-flavor names, IDs or icons. Flavor-specific `applicationId` values are left untouched. (Planned.)
@@ -142,6 +142,7 @@ play_store:
 
 - **Android 12+ splash:** the system draws the logo inside a circle, so it can look smaller than on iOS. The tool trims transparent margins and sizes the logo to fill that circle. Whether the branding image is shown depends on the Android version, so check it on your target devices.
 - **Linux window icon:** the tool adds a marked block to `my_application.cc` and an `install()` rule to `CMakeLists.txt` so the icon is bundled and loaded from the executable's folder. If the runner has an unusual layout, a warning tells you to call `gtk_window_set_icon_from_file()` yourself.
+- **Migrating from `flutter_native_splash`:** run its `remove` command first if you like, then this tool. Any leftover full-screen `LaunchBackground` image view and `LaunchBackground.imageset` are removed from the iOS launch screen automatically, because they would otherwise cover the splash color. Other leftovers (for example `UIStatusBarHidden` in `Info.plist`) are not touched.
 - **Removing splash options later:** Android dark/branding files and references are cleaned up on the next run. On iOS, the injected branding image view stays in `LaunchScreen.storyboard`; delete it (and `BrandingImage.imageset`) manually if you drop `splash_branding_image`.
 - **Web splash:** it is injected into `web/index.html` between `rebrand_kit` comment markers. Do not edit inside the markers; re-running replaces them.
 - **After changing the package ID,** also update anything tied to the old ID: Firebase config files, signing configs, deep links and intent filters, and ProGuard rules.

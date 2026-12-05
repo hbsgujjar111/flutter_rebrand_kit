@@ -620,6 +620,28 @@ $branding</layer-list>
     }
 
     var content = storyboard.readAsStringSync(encoding: utf8);
+
+    // 0. Leftovers of flutter_native_splash. Its opaque full-screen
+    // `LaunchBackground` image view would cover the background color set below.
+    final withoutLeftovers = _removeNativeSplashBackground(content);
+    var removedLeftovers = withoutLeftovers != content;
+    content = withoutLeftovers;
+    if (!content.contains('image="LaunchBackground"')) {
+      final staleImageSet = Directory(
+        p.join('ios', 'Runner', 'Assets.xcassets', 'LaunchBackground.imageset'),
+      );
+      if (staleImageSet.existsSync()) {
+        staleImageSet.deleteSync(recursive: true);
+        removedLeftovers = true;
+      }
+    }
+    if (removedLeftovers) {
+      Logger.subStep(
+        'Removed flutter_native_splash leftovers (LaunchBackground image view '
+        'and asset) that covered the splash color',
+      );
+    }
+
     if (!content.contains('LaunchImage')) {
       Logger.warn(
         'LaunchScreen.storyboard does not reference the "LaunchImage" asset, '
@@ -656,6 +678,51 @@ $branding</layer-list>
     }
 
     storyboard.writeAsStringSync(content, encoding: utf8);
+  }
+
+  /// Removes the full-screen background image view that flutter_native_splash
+  /// adds to `LaunchScreen.storyboard` (an image view showing the
+  /// `LaunchBackground` 1x1 image), together with its Auto Layout constraints
+  /// and its `<image>` resource. Returns [content] unchanged when it is absent.
+  static String _removeNativeSplashBackground(String content) {
+    final open = RegExp(r'<imageView\b[^>]*\bimage="LaunchBackground"[^>]*>');
+    final match = open.firstMatch(content);
+    if (match == null) return content;
+
+    final tag = match.group(0)!;
+    var end = match.end;
+    if (!tag.endsWith('/>')) {
+      final close = content.indexOf('</imageView>', end);
+      if (close == -1) return content;
+      end = close + '</imageView>'.length;
+    }
+
+    // Take the whole line with it.
+    var start = match.start;
+    while (start > 0 &&
+        (content[start - 1] == ' ' || content[start - 1] == '\t')) {
+      start--;
+    }
+    if (start > 0 && content[start - 1] == '\n') {
+      start--;
+      if (start > 0 && content[start - 1] == '\r') start--;
+    }
+    var result = content.replaceRange(start, end, '');
+
+    final id = RegExp(r'\bid="([^"]+)"').firstMatch(tag)?.group(1);
+    if (id != null) {
+      result = result.replaceAll(
+        RegExp(
+          '[ \\t]*<constraint\\b[^>]*\\b(?:firstItem|secondItem)='
+          '"${RegExp.escape(id)}"[^>]*/>\\r?\\n?',
+        ),
+        '',
+      );
+    }
+    return result.replaceAll(
+      RegExp(r'[ \t]*<image name="LaunchBackground"[^>]*/>\r?\n?'),
+      '',
+    );
   }
 
   static String _colorTag(img.ColorRgb8 rgb, {String? key}) {
