@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.2
+
+### Fixed
+- **iOS Dark icon almost invisible for dark logos.** The Dark icon was always the logo on `#1A1A1A`, so a mostly black logo disappeared. When more than half of the logo's visible pixels have a contrast ratio below 2:1 against `#1A1A1A`, the black, white and gray tones of the logo are now inverted for the Dark icon (colored pixels are kept), the canvas stays dark, and a line in the output says so. The light icon and other logos are unchanged.
+
+---
+
 ## 1.3.1
 
 ### Fixed

@@ -130,11 +130,11 @@ play_store:
 
 ---
 
-## Known limitations (v1.3.1)
+## Known limitations (v1.3.2)
 
 - **No dry-run or rollback yet.** Commit before running. (Planned for 1.4.0.)
 - **Flavors:** no per-flavor names, IDs or icons. Flavor-specific `applicationId` values are left untouched. (Planned.)
-- **One master image for all platforms.** iOS Dark and Tinted icons are generated automatically (Dark: the logo on `#1A1A1A`, Tinted: a grayscale copy of the light icon). Per-platform and custom Dark/Tinted images are planned.
+- **One master image for all platforms.** iOS Dark and Tinted icons are generated automatically (Dark: the logo on `#1A1A1A`; when the logo is mostly dark, its black and gray tones are inverted so it stays visible; Tinted: a grayscale copy of the light icon). Per-platform and custom Dark/Tinted images are planned.
 - **Localized app names** (`strings.xml` translations, `InfoPlist.strings`) and Windows `CompanyName` / `LegalCopyright` are not changed.
 - **Dart code is not edited** (apart from the package-ID refactor). The `title:` of your `MaterialApp` (for example `'Flutter Demo'`) is yours to change: Flutter uses it for the browser tab after the app starts and for the Android recent-apps list.
 

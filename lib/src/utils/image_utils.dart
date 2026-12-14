@@ -95,6 +95,84 @@ class ImageUtils {
     return img.copyCrop(image, x: minX, y: minY, width: width, height: height);
   }
 
+  /// Share (0 to 1) of the visible pixels of [image] whose WCAG contrast
+  /// ratio against [background] is below [minRatio]. Returns null when no pixel
+  /// is visible. Large images are sampled on a grid, which is accurate enough
+  /// for this purpose.
+  ///
+  /// [image] must be 8-bit RGBA (see [loadAndValidateIcon]).
+  static double? lowContrastShare(
+    img.Image image,
+    img.ColorRgb8 background, {
+    double minRatio = 2.0,
+    int alphaThreshold = 8,
+  }) {
+    final backgroundLuminance = _relativeLuminance(
+      background.r.toInt(),
+      background.g.toInt(),
+      background.b.toInt(),
+    );
+    final step = math.max(1, math.min(image.width, image.height) ~/ 256);
+    var visible = 0;
+    var low = 0;
+    for (int y = 0; y < image.height; y += step) {
+      for (int x = 0; x < image.width; x += step) {
+        final pixel = image.getPixel(x, y);
+        if (pixel.a <= alphaThreshold) continue;
+        visible++;
+        final luminance = _relativeLuminance(
+          pixel.r.toInt(),
+          pixel.g.toInt(),
+          pixel.b.toInt(),
+        );
+        final lighter = math.max(luminance, backgroundLuminance);
+        final darker = math.min(luminance, backgroundLuminance);
+        if ((lighter + 0.05) / (darker + 0.05) < minRatio) low++;
+      }
+    }
+    return visible == 0 ? null : low / visible;
+  }
+
+  /// Returns a copy of [image] in which the neutral pixels (black, white and
+  /// grays) are inverted (black becomes white and the other way round), while
+  /// colored pixels and the alpha channel are kept. A pixel counts as neutral
+  /// when its channels differ by at most [chromaThreshold].
+  ///
+  /// [image] must be 8-bit RGBA (see [loadAndValidateIcon]).
+  static img.Image invertNeutralPixels(
+    img.Image image, {
+    int chromaThreshold = 24,
+  }) {
+    final result = img.Image.from(image);
+    for (int y = 0; y < result.height; y++) {
+      for (int x = 0; x < result.width; x++) {
+        final pixel = result.getPixel(x, y);
+        if (pixel.a == 0) continue;
+        final r = pixel.r.toInt();
+        final g = pixel.g.toInt();
+        final b = pixel.b.toInt();
+        final chroma =
+            math.max(r, math.max(g, b)) - math.min(r, math.min(g, b));
+        if (chroma <= chromaThreshold) {
+          result.setPixelRgba(x, y, 255 - r, 255 - g, 255 - b, pixel.a);
+        }
+      }
+    }
+    return result;
+  }
+
+  /// WCAG relative luminance of an sRGB color (0 = black, 1 = white).
+  static double _relativeLuminance(int r, int g, int b) {
+    double channel(int value) {
+      final v = value / 255;
+      return v <= 0.03928
+          ? v / 12.92
+          : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
+    }
+
+    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+  }
+
   /// Scales [source] (keeping its aspect ratio) to fit inside
   /// [maxWidth] x [maxHeight] pixels.
   static img.Image fitInside(img.Image source, int maxWidth, int maxHeight) {

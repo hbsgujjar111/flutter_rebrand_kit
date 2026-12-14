@@ -4,6 +4,9 @@ import 'dart:io';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 
+import '../utils/image_utils.dart';
+import '../utils/logger.dart';
+
 /// Generator for the iOS AppIcon catalog: the full iPhone/iPad icon set plus
 /// the iOS 18 Dark and Tinted appearances.
 class IosIconGenerator {
@@ -31,6 +34,13 @@ class IosIconGenerator {
 
   static const String _darkFile = 'Icon-App-Dark-1024x1024@1x.png';
   static const String _tintedFile = 'Icon-App-Tinted-1024x1024@1x.png';
+
+  /// Canvas of the Dark icon.
+  static final img.ColorRgb8 _darkCanvasColor = img.ColorRgb8(26, 26, 26);
+
+  /// A logo counts as too dark when more than this share of its visible
+  /// pixels has a contrast ratio below 2:1 against the dark canvas.
+  static const double _tooDarkShare = 0.5;
 
   /// Generates the light catalog, the 1024px Dark and Tinted icons, and
   /// `Contents.json`.
@@ -77,12 +87,28 @@ class IosIconGenerator {
     }
 
     // 2. iOS 18 Dark: the logo on a dark canvas (1024px, as Xcode expects).
+    // A mostly dark logo (for example black) would disappear on it, so its
+    // neutral pixels (black, white, grays) are inverted for this icon.
+    final lowContrast = ImageUtils.lowContrastShare(
+      baseImage,
+      _darkCanvasColor,
+    );
+    final logoTooDark = lowContrast != null && lowContrast > _tooDarkShare;
+    if (logoTooDark) {
+      Logger.warn(
+        'iOS Dark icon: the logo is mostly dark and would disappear on '
+        '#1A1A1A, so its black and gray tones are inverted for the Dark icon.',
+      );
+    }
+    final darkLogo = logoTooDark
+        ? ImageUtils.invertNeutralPixels(baseImage)
+        : baseImage;
     final darkCanvas = img.Image(width: 1024, height: 1024);
-    img.fill(darkCanvas, color: img.ColorRgb8(26, 26, 26));
+    img.fill(darkCanvas, color: _darkCanvasColor);
     img.compositeImage(
       darkCanvas,
       img.copyResize(
-        baseImage,
+        darkLogo,
         width: 1024,
         height: 1024,
         interpolation: img.Interpolation.average,

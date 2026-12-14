@@ -1,4 +1,4 @@
-// Fixture-based tests for flutter_rebrand_kit 1.3.1.
+// Fixture-based tests for flutter_rebrand_kit 1.3.2.
 //
 // Every test builds a tiny Flutter-like project inside a temporary directory,
 // switches the working directory to it (the tool works on paths relative to
@@ -65,6 +65,21 @@ void writeLogo({int width = 256, int height = 256}) {
       final dy = y - height / 2;
       if (math.sqrt(dx * dx + dy * dy) < radius) {
         image.setPixelRgba(x, y, 220, 20, 60, 255);
+      }
+    }
+  }
+  File('logo.png').writeAsBytesSync(img.encodePng(image));
+}
+
+/// Writes a transparent PNG with a disc of the given color to `logo.png`.
+void writeDiscLogo(int r, int g, int b) {
+  final image = img.Image(width: 256, height: 256, numChannels: 4);
+  for (int y = 0; y < 256; y++) {
+    for (int x = 0; x < 256; x++) {
+      final dx = x - 128;
+      final dy = y - 128;
+      if (math.sqrt(dx * dx + dy * dy) < 85) {
+        image.setPixelRgba(x, y, r, g, b, 255);
       }
     }
   }
@@ -849,6 +864,83 @@ android {
         expect(decode('$dir/Icon-App-Tinted-1024x1024@1x.png').width, 1024);
       },
     );
+
+    test('iOS: a nearly black logo is inverted on the Dark icon', () {
+      writeDiscLogo(10, 10, 10);
+      allPlatforms();
+      ImageService.generateLauncherIcons(
+        iconPath: 'logo.png',
+        bgColorHex: '#FFFFFF',
+      );
+
+      const dir = 'ios/Runner/Assets.xcassets/AppIcon.appiconset';
+      final dark = decode('$dir/Icon-App-Dark-1024x1024@1x.png');
+      // The canvas stays dark and the logo turns light.
+      expect(dark.getPixel(5, 5).r, 26);
+      expect(dark.getPixel(512, 512).r, greaterThan(230));
+
+      // The light icon is not touched.
+      final light = decode('$dir/Icon-App-1024x1024@1x.png');
+      expect(light.getPixel(5, 5).r, 255);
+      expect(light.getPixel(512, 512).r, lessThan(40));
+    });
+
+    test('iOS: a colorful or light logo is not changed on the Dark icon', () {
+      allPlatforms();
+      for (final color in [
+        [220, 20, 60],
+        [255, 255, 255],
+      ]) {
+        writeDiscLogo(color[0], color[1], color[2]);
+        ImageService.generateLauncherIcons(
+          iconPath: 'logo.png',
+          bgColorHex: '#FFFFFF',
+        );
+        const dir = 'ios/Runner/Assets.xcassets/AppIcon.appiconset';
+        final dark = decode('$dir/Icon-App-Dark-1024x1024@1x.png');
+        expect(dark.getPixel(5, 5).r, 26, reason: 'canvas for $color');
+        expect(
+          dark.getPixel(512, 512).r,
+          inInclusiveRange(color[0] - 3, color[0]),
+          reason: 'logo for $color',
+        );
+      }
+    });
+
+    test(
+      'invertNeutralPixels: swaps black and white, keeps color and alpha',
+      () {
+        final image = img.Image(width: 4, height: 1, numChannels: 4)
+          ..setPixelRgba(0, 0, 0, 0, 0, 255)
+          ..setPixelRgba(1, 0, 255, 255, 255, 255)
+          ..setPixelRgba(2, 0, 220, 20, 60, 255)
+          ..setPixelRgba(3, 0, 10, 10, 10, 120);
+        final result = ImageUtils.invertNeutralPixels(image);
+
+        expect(result.getPixel(0, 0).r, 255);
+        expect(result.getPixel(1, 0).r, 0);
+        final red = result.getPixel(2, 0);
+        expect([red.r, red.g, red.b], [220, 20, 60]);
+        final soft = result.getPixel(3, 0);
+        expect(soft.r, 245);
+        expect(soft.a, 120);
+        // The input is not modified.
+        expect(image.getPixel(0, 0).r, 0);
+      },
+    );
+
+    test('lowContrastShare: black logo vs dark canvas and a blank image', () {
+      writeDiscLogo(0, 0, 0);
+      final black = ImageUtils.loadAndValidateIcon('logo.png');
+      final dark = img.ColorRgb8(26, 26, 26);
+      expect(ImageUtils.lowContrastShare(black, dark)!, greaterThan(0.99));
+      expect(
+        ImageUtils.lowContrastShare(black, img.ColorRgb8(255, 255, 255))!,
+        0,
+      );
+      final blank = img.Image(width: 8, height: 8, numChannels: 4);
+      expect(ImageUtils.lowContrastShare(blank, dark), isNull);
+    });
 
     test('iOS: stale catalog files from older runs are removed', () {
       writeLogo();
