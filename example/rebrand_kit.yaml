@@ -14,6 +14,10 @@ launcher_icon: "assets/branding/app_logo_1024.png"
 launcher_icon_bg_color: "#FFFFFF"
 # launcher_icon_bg_image: "assets/branding/adaptive_bg.png"
 # launcher_icon_monochrome: "assets/branding/custom_mono.png"
+# Optional: your own logo for the iOS Dark icon
+# launcher_icon_dark_image: "assets/branding/app_logo_dark.png"
+# Dark logo handling when no dark image is given: auto | white | keep
+# dark_logo_style: auto
 
 # 3. Notification Icon
 notification_icon: "assets/branding/app_logo_1024.png"

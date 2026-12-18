@@ -31,6 +31,10 @@ launcher_icon: "assets/logo.png"
 launcher_icon_bg_color: "#FFFFFF"
 # launcher_icon_bg_image: "assets/adaptive_bg.png"
 # launcher_icon_monochrome: "assets/custom_mono.png"
+# Optional: your own logo for the iOS Dark icon
+# launcher_icon_dark_image: "assets/logo_dark.png"
+# Dark logo handling when no dark image is given: auto | white | keep
+# dark_logo_style: auto
 
 # 3. Android Notification Silhouette
 notification_icon: "assets/logo.png"

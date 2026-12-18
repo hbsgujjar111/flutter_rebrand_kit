@@ -64,12 +64,20 @@ void main(List<String> args) {
     }
 
     // 4. Launcher Icons
+    if (config.launcherIconDarkImage != null && config.launcherIcon == null) {
+      Logger.warn(
+        '"launcher_icon_dark_image" is ignored because "launcher_icon" is '
+        'not set.',
+      );
+    }
     if (config.launcherIcon != null) {
       final platforms = ImageService.generateLauncherIcons(
         iconPath: config.launcherIcon!,
         bgColorHex: config.launcherIconBgColor,
         bgImagePath: config.launcherIconBgImage,
         monochromeIconPath: config.launcherIconMonochrome,
+        darkIconPath: config.launcherIconDarkImage,
+        darkLogoStyle: config.darkLogoStyle,
       );
       if (platforms.isEmpty) {
         Logger.warn('No platform folders found; no launcher icons generated.');
@@ -90,6 +98,9 @@ void main(List<String> args) {
           Logger.subStep(
             'Custom monochrome icon: ${config.launcherIconMonochrome}',
           );
+        }
+        if (config.launcherIconDarkImage != null) {
+          Logger.subStep('Custom dark icon: ${config.launcherIconDarkImage}');
         }
       }
     } else {
@@ -123,6 +134,7 @@ void main(List<String> args) {
         darkHexColor: config.splashDarkColor,
         brandingImagePath: config.splashBrandingImage,
         brandingDarkImagePath: config.splashBrandingDarkImage,
+        darkLogoStyle: config.darkLogoStyle,
       );
       Logger.step(
         6,

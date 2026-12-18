@@ -59,6 +59,8 @@ launcher_icon: "assets/branding/app_logo_1024.png"   # 1024x1024 transparent PNG
 launcher_icon_bg_color: "#FFFFFF"
 # launcher_icon_bg_image: "assets/branding/adaptive_bg.png"
 # launcher_icon_monochrome: "assets/branding/custom_mono.png"
+# launcher_icon_dark_image: "assets/branding/app_logo_dark.png"   # optional iOS Dark icon logo
+# dark_logo_style: auto                                            # auto | white | keep
 
 notification_icon: "assets/branding/app_logo_1024.png"   # transparent PNG
 notification_icon_name: "ic_stat_notification"           # default: ic_notification
@@ -76,31 +78,34 @@ play_store:
   tagline: "Build better and ship faster"
 ```
 
-| Property                      | Default           | Description                                                                                                          |
-|:------------------------------|:------------------|:---------------------------------------------------------------------------------------------------------------------|
-| `app_name`                    | –                 | Display name on all platforms.                                                                                       |
-| `package_id`                  | –                 | Application/bundle ID. At least two dot-separated segments; letters, digits, `_`; each segment starts with a letter. |
-| `version`                     | –                 | `x.y.z` or `x.y.z+build`, written to `pubspec.yaml`.                                                                 |
-| `launcher_icon`               | –                 | Master logo used for all platforms. Non-square images are centered on a transparent square (never stretched).        |
-| `launcher_icon_bg_color`      | `#FFFFFF`         | Background for Android icons, iOS/macOS/Web/Linux icons and Play Store. `#RGB` or `#RRGGBB`.                         |
-| `launcher_icon_bg_image`      | –                 | Image background instead of a color.                                                                                 |
-| `launcher_icon_monochrome`    | –                 | Custom Android 13+ silhouette (derived from the logo when omitted).                                                  |
-| `notification_icon`           | –                 | Source for the white status-bar silhouette.                                                                          |
-| `notification_icon_name`      | `ic_notification` | Lowercase letters, digits, `_`. When not the default, a leftover `ic_notification.png` is deleted.                   |
-| `splash_image`                | –                 | Splash logo.                                                                                                         |
-| `splash_color`                | `#FFFFFF`         | Splash background (Android, iOS and Web).                                                                            |
-| `splash_dark_image`           | –                 | Logo used when the device is in dark mode. Falls back to `splash_image`.                                             |
-| `splash_dark_color`           | –                 | Background in dark mode. Falls back to `splash_color`.                                                               |
-| `splash_branding_image`       | –                 | Footer image at the bottom of the splash (wide PNG, about 800x320). Fitted without stretching.                       |
-| `splash_branding_dark_image`  | –                 | Dark mode footer. Falls back to `splash_branding_image`. Needs `splash_branding_image`.                              |
-| `play_store.generate`         | `false`           | Writes to `branding_assets/play_store/`.                                                                             |
-| `play_store.background_color` | `#1E1E2E`         | Canvas color of the store icon and banner.                                                                           |
-| `play_store.tagline`          | –                 | Subtitle on the banner (basic ASCII only).                                                                           |
+| Property                      | Default           | Description                                                                                                                                                                                                                                                                                                                                                        |
+|:------------------------------|:------------------|:-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `app_name`                    | –                 | Display name on all platforms.                                                                                                                                                                                                                                                                                                                                     |
+| `package_id`                  | –                 | Application/bundle ID. At least two dot-separated segments; letters, digits, `_`; each segment starts with a letter.                                                                                                                                                                                                                                               |
+| `version`                     | –                 | `x.y.z` or `x.y.z+build`, written to `pubspec.yaml`.                                                                                                                                                                                                                                                                                                               |
+| `launcher_icon`               | –                 | Master logo used for all platforms. Non-square images are centered on a transparent square (never stretched).                                                                                                                                                                                                                                                      |
+| `launcher_icon_bg_color`      | `#FFFFFF`         | Background for Android icons, iOS/macOS/Web/Linux icons and Play Store. `#RGB` or `#RRGGBB`.                                                                                                                                                                                                                                                                       |
+| `launcher_icon_bg_image`      | –                 | Image background instead of a color.                                                                                                                                                                                                                                                                                                                               |
+| `launcher_icon_monochrome`    | –                 | Custom Android 13+ silhouette (derived from the logo when omitted).                                                                                                                                                                                                                                                                                                |
+| `launcher_icon_dark_image`    | –                 | Your own logo for the iOS Dark icon (drawn on `#1A1A1A`). Used exactly as given.                                                                                                                                                                                                                                                                                   |
+| `dark_logo_style`             | `auto`            | How the logo is adapted for dark backgrounds when no dark image is given (iOS Dark icon and the dark splash, which needs `splash_dark_color`): `auto` fixes only parts that would be invisible (black becomes white, dark colors like navy are lightened, other colors stay), `white` makes a white silhouette (needs a transparent logo), `keep` changes nothing. |
+| `notification_icon`           | –                 | Source for the white status-bar silhouette.                                                                                                                                                                                                                                                                                                                        |
+| `notification_icon_name`      | `ic_notification` | Lowercase letters, digits, `_`. When not the default, a leftover `ic_notification.png` is deleted.                                                                                                                                                                                                                                                                 |
+| `splash_image`                | –                 | Splash logo.                                                                                                                                                                                                                                                                                                                                                       |
+| `splash_color`                | `#FFFFFF`         | Splash background (Android, iOS and Web).                                                                                                                                                                                                                                                                                                                          |
+| `splash_dark_image`           | –                 | Logo used when the device is in dark mode. Falls back to `splash_image`.                                                                                                                                                                                                                                                                                           |
+| `splash_dark_color`           | –                 | Background in dark mode. Falls back to `splash_color`.                                                                                                                                                                                                                                                                                                             |
+| `splash_branding_image`       | –                 | Footer image at the bottom of the splash (wide PNG, about 800x320). Fitted without stretching.                                                                                                                                                                                                                                                                     |
+| `splash_branding_dark_image`  | –                 | Dark mode footer. Falls back to `splash_branding_image`. Needs `splash_branding_image`.                                                                                                                                                                                                                                                                            |
+| `play_store.generate`         | `false`           | Writes to `branding_assets/play_store/`.                                                                                                                                                                                                                                                                                                                           |
+| `play_store.background_color` | `#1E1E2E`         | Canvas color of the store icon and banner.                                                                                                                                                                                                                                                                                                                         |
+| `play_store.tagline`          | –                 | Subtitle on the banner (basic ASCII only).                                                                                                                                                                                                                                                                                                                         |
 
 ## Master image tips
 
 - Use a **1024×1024 PNG with a transparent background**. A different size works but triggers a warning.
 - iOS icons (light and dark) are written **without an alpha channel**, as the App Store requires.
+- **Automatic padding on iOS and macOS.** These icons are full-bleed, so a transparent logo is trimmed to its visible artwork and centered with 10% padding on every side. There is no setting for it. An opaque logo is treated as a finished icon and is not changed. Android, Web, Windows and Linux keep their own sizing.
 - Android 13+ themed icons and notification icons are built from the logo's alpha channel. An opaque logo produces a solid white square, so the tool warns you. Provide `launcher_icon_monochrome` or a transparent PNG.
 
 ## Generated files
@@ -130,11 +135,11 @@ play_store:
 
 ---
 
-## Known limitations (v1.3.2)
+## Known limitations (v1.4.0)
 
-- **No dry-run or rollback yet.** Commit before running. (Planned for 1.4.0.)
+- **No dry-run or rollback yet.** Commit before running. (Planned for 1.5.0.)
 - **Flavors:** no per-flavor names, IDs or icons. Flavor-specific `applicationId` values are left untouched. (Planned.)
-- **One master image for all platforms.** iOS Dark and Tinted icons are generated automatically (Dark: the logo on `#1A1A1A`; when the logo is mostly dark, its black and gray tones are inverted so it stays visible; Tinted: a grayscale copy of the light icon). Per-platform and custom Dark/Tinted images are planned.
+- **One master image for all platforms.** iOS Dark and Tinted icons are generated automatically (Dark: the logo on `#1A1A1A`; Tinted: a grayscale copy of the light icon). Parts of the logo that would vanish on a dark background (black, navy) are adapted by `dark_logo_style` (default `auto`); set `launcher_icon_dark_image` or `splash_dark_image` to use your own dark logo instead. Per-platform Tinted images are planned.
 - **Localized app names** (`strings.xml` translations, `InfoPlist.strings`) and Windows `CompanyName` / `LegalCopyright` are not changed.
 - **Dart code is not edited** (apart from the package-ID refactor). The `title:` of your `MaterialApp` (for example `'Flutter Demo'`) is yours to change: Flutter uses it for the browser tab after the app starts and for the Android recent-apps list.
 

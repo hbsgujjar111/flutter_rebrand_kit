@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.4.0
+
+### Added
+- **`launcher_icon_dark_image`:** your own logo for the iOS Dark icon. It is used exactly as given.
+- **`dark_logo_style`** (`auto` by default, `white`, `keep`): how the logo is adapted for dark backgrounds when no dark image is given. `auto` fixes only what would be hard to see (black and gray tones are inverted, dark colors such as navy are lightened, other colors are untouched), `white` makes a white silhouette (needs a transparent logo), `keep` changes nothing.
+- **Dark splash logo adaptation:** with `splash_dark_color` but no `splash_dark_image`, the splash logo is adapted for the dark color with the same rule (Android, iOS and Web).
+- **Automatic padding for iOS and macOS icons.** Transparent margins are trimmed and the logo is centered with 10% padding on every side, so a logo that fills its canvas no longer touches the icon edge and an already padded logo is not shrunk twice. Opaque logos are treated as finished icons and kept as they are. There is no option for it.
+
+### Changed
+- The `image` dependency is now `^4.14.0` (was `^4.10.1`).
+- The iOS Dark icon `auto` rule now also lightens dark colors with a contrast below 2.5:1 against `#1A1A1A`, not only black and gray. Black and white tones are inverted when the logo is mostly dark, or when they are hard to see.
+
+### Fixed
+- The "Removed flutter_native_splash leftovers" message is now a warning line, so it no longer appears under the wrong step.
+
+---
+
 ## 1.3.2
 
 ### Fixed

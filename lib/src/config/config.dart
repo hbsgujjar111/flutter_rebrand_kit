@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:yaml/yaml.dart';
 
+import '../utils/dark_logo.dart';
+
 /// Configuration options for Flutter Rebrand Kit.
 class RebrandConfig {
   final String? appName;
@@ -11,6 +13,8 @@ class RebrandConfig {
   final String launcherIconBgColor;
   final String? launcherIconBgImage;
   final String? launcherIconMonochrome;
+  final String? launcherIconDarkImage;
+  final DarkLogoStyle darkLogoStyle;
   final String? notificationIcon;
   final String notificationIconName;
   final String? splashImage;
@@ -31,6 +35,8 @@ class RebrandConfig {
     this.launcherIconBgColor = '#FFFFFF',
     this.launcherIconBgImage,
     this.launcherIconMonochrome,
+    this.launcherIconDarkImage,
+    this.darkLogoStyle = DarkLogoStyle.auto,
     this.notificationIcon,
     this.notificationIconName = 'ic_notification',
     this.splashImage,
@@ -79,6 +85,10 @@ class RebrandConfig {
           yamlMap['launcher_icon_bg_color']?.toString() ?? '#FFFFFF',
       launcherIconBgImage: yamlMap['launcher_icon_bg_image']?.toString(),
       launcherIconMonochrome: yamlMap['launcher_icon_monochrome']?.toString(),
+      launcherIconDarkImage: yamlMap['launcher_icon_dark_image']?.toString(),
+      darkLogoStyle: DarkLogoStyle.parse(
+        yamlMap['dark_logo_style']?.toString(),
+      ),
       notificationIcon: yamlMap['notification_icon']?.toString(),
       notificationIconName:
           yamlMap['notification_icon_name']?.toString() ?? 'ic_notification',

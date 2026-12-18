@@ -1,4 +1,4 @@
-// Fixture-based tests for flutter_rebrand_kit 1.3.2.
+// Fixture-based tests for flutter_rebrand_kit 1.4.0.
 //
 // Every test builds a tiny Flutter-like project inside a temporary directory,
 // switches the working directory to it (the tool works on paths relative to
@@ -14,6 +14,7 @@ import 'package:flutter_rebrand_kit/src/config/config.dart';
 import 'package:flutter_rebrand_kit/src/image_service.dart';
 import 'package:flutter_rebrand_kit/src/metadata_service.dart';
 import 'package:flutter_rebrand_kit/src/splash/splash_service.dart';
+import 'package:flutter_rebrand_kit/src/utils/dark_logo.dart';
 import 'package:flutter_rebrand_kit/src/utils/escapers.dart';
 import 'package:flutter_rebrand_kit/src/utils/image_utils.dart';
 import 'package:flutter_rebrand_kit/src/utils/validators.dart';
@@ -907,28 +908,6 @@ android {
       }
     });
 
-    test(
-      'invertNeutralPixels: swaps black and white, keeps color and alpha',
-      () {
-        final image = img.Image(width: 4, height: 1, numChannels: 4)
-          ..setPixelRgba(0, 0, 0, 0, 0, 255)
-          ..setPixelRgba(1, 0, 255, 255, 255, 255)
-          ..setPixelRgba(2, 0, 220, 20, 60, 255)
-          ..setPixelRgba(3, 0, 10, 10, 10, 120);
-        final result = ImageUtils.invertNeutralPixels(image);
-
-        expect(result.getPixel(0, 0).r, 255);
-        expect(result.getPixel(1, 0).r, 0);
-        final red = result.getPixel(2, 0);
-        expect([red.r, red.g, red.b], [220, 20, 60]);
-        final soft = result.getPixel(3, 0);
-        expect(soft.r, 245);
-        expect(soft.a, 120);
-        // The input is not modified.
-        expect(image.getPixel(0, 0).r, 0);
-      },
-    );
-
     test('lowContrastShare: black logo vs dark canvas and a blank image', () {
       writeDiscLogo(0, 0, 0);
       final black = ImageUtils.loadAndValidateIcon('logo.png');
@@ -1783,6 +1762,327 @@ splash_branding_dark_image: c.png
       final fitted = ImageUtils.fitDiagonal(source, 100);
       expect(fitted.width, inInclusiveRange(88, 90));
       expect(fitted.height, inInclusiveRange(44, 46));
+    });
+  });
+
+  group('Dark logo handling', () {
+    final darkCanvas = img.ColorRgb8(26, 26, 26);
+    final lightCanvas = img.ColorRgb8(255, 255, 255);
+
+    /// A 4x1 image: navy, orange, gray, black (all opaque).
+    img.Image mixedLogo() => img.Image(width: 4, height: 1, numChannels: 4)
+      ..setPixelRgba(0, 0, 26, 47, 100, 255)
+      ..setPixelRgba(1, 0, 255, 130, 0, 255)
+      ..setPixelRgba(2, 0, 128, 128, 128, 255)
+      ..setPixelRgba(3, 0, 0, 0, 0, 255);
+
+    /// [mixedLogo] plus one transparent pixel, so it is not opaque.
+    img.Image transparentMixedLogo() {
+      final image = img.Image(width: 5, height: 1, numChannels: 4);
+      final mixed = mixedLogo();
+      for (int x = 0; x < 4; x++) {
+        final p = mixed.getPixel(x, 0);
+        image.setPixelRgba(x, 0, p.r.toInt(), p.g.toInt(), p.b.toInt(), 255);
+      }
+      return image;
+    }
+
+    test('parse: default, case-insensitive and invalid values', () {
+      expect(DarkLogoStyle.parse(null), DarkLogoStyle.auto);
+      expect(DarkLogoStyle.parse('White'), DarkLogoStyle.white);
+      expect(DarkLogoStyle.parse(' keep '), DarkLogoStyle.keep);
+      expect(() => DarkLogoStyle.parse('blue'), throwsException);
+    });
+
+    test('auto: lifts navy, inverts black, keeps orange and gray', () {
+      final logo = transparentMixedLogo();
+      final result = DarkLogo.adapt(logo, darkCanvas, DarkLogoStyle.auto);
+
+      expect(identical(result, logo), isFalse);
+      final navy = result.getPixel(0, 0);
+      expect(navy.b, greaterThan(100));
+      expect(navy.b, greaterThan(navy.r));
+      final orange = result.getPixel(1, 0);
+      expect([orange.r, orange.g, orange.b], [255, 130, 0]);
+      final gray = result.getPixel(2, 0);
+      expect([gray.r, gray.g, gray.b], [128, 128, 128]);
+      expect(result.getPixel(3, 0).r, 255);
+      // The input is not modified.
+      expect(logo.getPixel(3, 0).r, 0);
+    });
+
+    test('auto: a logo that is already visible is returned as it is', () {
+      writeDiscLogo(255, 255, 255);
+      final white = ImageUtils.loadAndValidateIcon('logo.png');
+      expect(
+        identical(DarkLogo.adapt(white, darkCanvas, DarkLogoStyle.auto), white),
+        isTrue,
+      );
+      writeDiscLogo(220, 20, 60);
+      final crimson = ImageUtils.loadAndValidateIcon('logo.png');
+      expect(
+        identical(
+          DarkLogo.adapt(crimson, darkCanvas, DarkLogoStyle.auto),
+          crimson,
+        ),
+        isTrue,
+      );
+    });
+
+    test('auto: a mostly black logo is inverted, detail included', () {
+      final logo = img.Image(width: 10, height: 1, numChannels: 4);
+      for (int x = 0; x < 9; x++) {
+        logo.setPixelRgba(x, 0, 0, 0, 0, 255);
+      }
+      logo.setPixelRgba(9, 0, 255, 255, 255, 255);
+      final result = DarkLogo.adapt(logo, darkCanvas, DarkLogoStyle.auto);
+      expect(result.getPixel(0, 0).r, 255);
+      expect(result.getPixel(9, 0).r, 0);
+    });
+
+    test('auto on a light canvas darkens instead of lightening', () {
+      final logo = img.Image(width: 2, height: 1, numChannels: 4)
+        ..setPixelRgba(0, 0, 255, 255, 120, 255)
+        ..setPixelRgba(1, 0, 255, 255, 255, 255);
+      final result = DarkLogo.adapt(logo, lightCanvas, DarkLogoStyle.auto);
+      expect(identical(result, logo), isFalse);
+      expect(result.getPixel(0, 0).b, lessThan(120));
+      expect(result.getPixel(0, 0).r, greaterThan(100));
+    });
+
+    test('keep returns the same instance', () {
+      writeDiscLogo(0, 0, 0);
+      final black = ImageUtils.loadAndValidateIcon('logo.png');
+      expect(
+        identical(DarkLogo.adapt(black, darkCanvas, DarkLogoStyle.keep), black),
+        isTrue,
+      );
+    });
+
+    test('white: silhouette with alpha kept, black on a light canvas', () {
+      final logo = img.Image(width: 3, height: 1, numChannels: 4)
+        ..setPixelRgba(0, 0, 26, 47, 100, 255)
+        ..setPixelRgba(1, 0, 255, 130, 0, 120)
+        ..setPixelRgba(2, 0, 0, 0, 0, 0);
+      final onDark = DarkLogo.adapt(logo, darkCanvas, DarkLogoStyle.white);
+      expect(onDark.getPixel(0, 0).r, 255);
+      expect(onDark.getPixel(1, 0).b, 255);
+      expect(onDark.getPixel(1, 0).a, 120);
+      expect(onDark.getPixel(2, 0).a, 0);
+
+      final onLight = DarkLogo.adapt(logo, lightCanvas, DarkLogoStyle.white);
+      expect(onLight.getPixel(0, 0).r, 0);
+      expect(onLight.getPixel(1, 0).a, 120);
+    });
+
+    test('white: an opaque logo falls back to auto', () {
+      final result = DarkLogo.adapt(
+        mixedLogo(),
+        darkCanvas,
+        DarkLogoStyle.white,
+      );
+      final orange = result.getPixel(1, 0);
+      expect([orange.r, orange.g, orange.b], [255, 130, 0]);
+    });
+
+    test('config: dark_logo_style and launcher_icon_dark_image are read', () {
+      write(
+        'rebrand_kit.yaml',
+        'launcher_icon: a.png\n'
+            'launcher_icon_dark_image: d.png\n'
+            'dark_logo_style: White\n',
+      );
+      final config = RebrandConfig.load();
+      expect(config.launcherIconDarkImage, 'd.png');
+      expect(config.darkLogoStyle, DarkLogoStyle.white);
+
+      write('rebrand_kit.yaml', 'launcher_icon: a.png\n');
+      final defaults = RebrandConfig.load();
+      expect(defaults.launcherIconDarkImage, isNull);
+      expect(defaults.darkLogoStyle, DarkLogoStyle.auto);
+    });
+
+    group('iOS Dark icon', () {
+      const dir = 'ios/Runner/Assets.xcassets/AppIcon.appiconset';
+
+      void run({String? darkIconPath, DarkLogoStyle? style}) {
+        Directory('ios').createSync();
+        ImageService.generateLauncherIcons(
+          iconPath: 'logo.png',
+          bgColorHex: '#FFFFFF',
+          darkIconPath: darkIconPath,
+          darkLogoStyle: style ?? DarkLogoStyle.auto,
+        );
+      }
+
+      test('launcher_icon_dark_image is used as given', () {
+        // The main logo is crimson; the dark image is black on purpose and
+        // must not be adapted.
+        writeDiscLogo(0, 0, 0);
+        File('logo.png').copySync('mine.png');
+        writeDiscLogo(220, 20, 60);
+        run(darkIconPath: 'mine.png');
+        final dark = decode('$dir/Icon-App-Dark-1024x1024@1x.png');
+        expect(dark.getPixel(512, 512).r, lessThan(10));
+        expect(dark.getPixel(5, 5).r, 26);
+      });
+
+      test('keep leaves a black logo black', () {
+        writeDiscLogo(0, 0, 0);
+        run(style: DarkLogoStyle.keep);
+        final dark = decode('$dir/Icon-App-Dark-1024x1024@1x.png');
+        expect(dark.getPixel(512, 512).r, lessThan(10));
+      });
+
+      test('white turns a crimson logo white', () {
+        writeDiscLogo(220, 20, 60);
+        run(style: DarkLogoStyle.white);
+        final dark = decode('$dir/Icon-App-Dark-1024x1024@1x.png');
+        expect(dark.getPixel(512, 512).r, greaterThan(245));
+        expect(dark.getPixel(512, 512).g, greaterThan(245));
+        final light = decode('$dir/Icon-App-1024x1024@1x.png');
+        expect(light.getPixel(512, 512).g, lessThan(60));
+      });
+    });
+
+    group('dark splash', () {
+      const res = 'android/app/src/main/res';
+
+      void androidOnly() =>
+          write('android/app/src/main/AndroidManifest.xml', _manifest);
+
+      test('a black logo gets a light dark-mode logo', () {
+        writeDiscLogo(0, 0, 0);
+        androidOnly();
+        SplashService.generateNativeSplash(
+          'logo.png',
+          '#FFFFFF',
+          darkHexColor: '#101010',
+        );
+        final dark = decode('$res/drawable-xxxhdpi/splash_logo_dark.png');
+        expect(dark.getPixel(576, 576).r, greaterThan(230));
+        final light = decode('$res/drawable-xxxhdpi/splash_logo.png');
+        expect(light.getPixel(576, 576).r, lessThan(10));
+      });
+
+      test('keep writes no separate dark logo, nor does a missing color', () {
+        writeDiscLogo(0, 0, 0);
+        androidOnly();
+        SplashService.generateNativeSplash(
+          'logo.png',
+          '#FFFFFF',
+          darkHexColor: '#101010',
+          darkLogoStyle: DarkLogoStyle.keep,
+        );
+        expect(fileExists('$res/drawable-mdpi/splash_logo_dark.png'), isFalse);
+
+        SplashService.generateNativeSplash('logo.png', '#FFFFFF');
+        expect(fileExists('$res/drawable-mdpi/splash_logo_dark.png'), isFalse);
+      });
+
+      test('splash_dark_image is used as given', () {
+        writeDiscLogo(0, 0, 0);
+        File('logo.png').copySync('mine.png');
+        androidOnly();
+        SplashService.generateNativeSplash(
+          'logo.png',
+          '#FFFFFF',
+          darkImagePath: 'mine.png',
+          darkHexColor: '#101010',
+        );
+        final dark = decode('$res/drawable-xxxhdpi/splash_logo_dark.png');
+        expect(dark.getPixel(576, 576).r, lessThan(10));
+      });
+    });
+  });
+
+  group('Full-bleed padding (iOS, macOS)', () {
+    /// Bounding box (minX, minY, maxX, maxY) of visible pixels.
+    List<int> bounds(img.Image image) {
+      var minX = image.width, minY = image.height, maxX = -1, maxY = -1;
+      for (int y = 0; y < image.height; y++) {
+        for (int x = 0; x < image.width; x++) {
+          if (image.getPixel(x, y).a > 8) {
+            minX = math.min(minX, x);
+            minY = math.min(minY, y);
+            maxX = math.max(maxX, x);
+            maxY = math.max(maxY, y);
+          }
+        }
+      }
+      return [minX, minY, maxX, maxY];
+    }
+
+    img.Image logoWithMargin(int left, int top, int w, int h) {
+      final image = img.Image(width: 200, height: 200, numChannels: 4);
+      for (int y = top; y < top + h; y++) {
+        for (int x = left; x < left + w; x++) {
+          image.setPixelRgba(x, y, 30, 144, 255, 255);
+        }
+      }
+      return image;
+    }
+
+    test('a logo touching the edge gets 10% padding on the long side', () {
+      final result = ImageUtils.padForFullBleed(
+        logoWithMargin(0, 50, 200, 100),
+      );
+      final b = bounds(result);
+      expect(result.width, 200);
+      expect(b[0], inInclusiveRange(19, 21));
+      expect(b[2], inInclusiveRange(178, 180));
+      // Centered vertically.
+      expect((b[1] + b[3]) / 2, closeTo(100, 1.5));
+    });
+
+    test('an already padded logo ends up with the same padding', () {
+      final result = ImageUtils.padForFullBleed(logoWithMargin(60, 60, 80, 80));
+      final b = bounds(result);
+      expect(b[0], inInclusiveRange(19, 21));
+      expect(b[2], inInclusiveRange(178, 180));
+    });
+
+    test('an opaque logo is returned unchanged', () {
+      final opaque = img.Image(width: 64, height: 64, numChannels: 4);
+      img.fill(opaque, color: img.ColorRgba8(10, 20, 30, 255));
+      expect(identical(ImageUtils.padForFullBleed(opaque), opaque), isTrue);
+    });
+
+    test('a blank transparent image is returned unchanged', () {
+      final blank = img.Image(width: 64, height: 64, numChannels: 4);
+      expect(identical(ImageUtils.padForFullBleed(blank), blank), isTrue);
+    });
+
+    test('iOS and macOS icons are padded, Android is not', () {
+      // writeDiscLogo: disc radius 85 of 256 (66% wide) -> 80% after padding.
+      writeDiscLogo(220, 20, 60);
+      write('android/app/src/main/AndroidManifest.xml', _manifest);
+      Directory('ios').createSync();
+      Directory('macos').createSync();
+      ImageService.generateLauncherIcons(
+        iconPath: 'logo.png',
+        bgColorHex: '#FFFFFF',
+      );
+      int redRunAtMiddleRow(img.Image image) {
+        final y = image.height ~/ 2;
+        var first = -1, last = -1;
+        for (int x = 0; x < image.width; x++) {
+          if (image.getPixel(x, y).g < 100) {
+            if (first < 0) first = x;
+            last = x;
+          }
+        }
+        return last - first + 1;
+      }
+
+      final ios = decode(
+        'ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png',
+      );
+      final mac = decode(
+        'macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_1024.png',
+      );
+      expect(redRunAtMiddleRow(ios), inInclusiveRange(810, 830));
+      expect(redRunAtMiddleRow(mac), inInclusiveRange(810, 830));
     });
   });
 }

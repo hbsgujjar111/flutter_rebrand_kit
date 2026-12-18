@@ -95,6 +95,57 @@ class ImageUtils {
     return img.copyCrop(image, x: minX, y: minY, width: width, height: height);
   }
 
+  /// Default padding around the logo on full-bleed icons (iOS and macOS).
+  static const double fullBleedPadding = 0.10;
+
+  /// Prepares a logo for a full-bleed icon (iOS, macOS): the transparent
+  /// margins are trimmed and the artwork is centered with [padding] (share of
+  /// the side, default 10%) on every side, so the logo is neither touching the
+  /// edge nor lost in an already padded master.
+  ///
+  /// An opaque image is treated as a finished icon and returned as it is
+  /// (the same instance), and so is an image without visible pixels.
+  /// The result has the same size as [image], which must be 8-bit RGBA and
+  /// square (see [loadAndValidateIcon]).
+  static img.Image padForFullBleed(
+    img.Image image, {
+    double padding = fullBleedPadding,
+  }) {
+    if (!hasTransparency(image)) return image;
+    final trimmed = trimTransparent(image);
+    final visible = _hasVisiblePixel(trimmed);
+    if (!visible) return image;
+
+    final side = image.width;
+    final inner = (side * (1 - 2 * padding)).round();
+    final scale = inner / math.max(trimmed.width, trimmed.height);
+    final width = math.max(1, (trimmed.width * scale).round());
+    final height = math.max(1, (trimmed.height * scale).round());
+    final fitted = img.copyResize(
+      trimmed,
+      width: width,
+      height: height,
+      interpolation: img.Interpolation.average,
+    );
+    final canvas = img.Image(width: side, height: side, numChannels: 4);
+    img.compositeImage(
+      canvas,
+      fitted,
+      dstX: (side - width) ~/ 2,
+      dstY: (side - height) ~/ 2,
+    );
+    return canvas;
+  }
+
+  static bool _hasVisiblePixel(img.Image image) {
+    for (int y = 0; y < image.height; y++) {
+      for (int x = 0; x < image.width; x++) {
+        if (image.getPixel(x, y).a > 8) return true;
+      }
+    }
+    return false;
+  }
+
   /// Share (0 to 1) of the visible pixels of [image] whose WCAG contrast
   /// ratio against [background] is below [minRatio]. Returns null when no pixel
   /// is visible. Large images are sampled on a grid, which is accurate enough
@@ -107,7 +158,7 @@ class ImageUtils {
     double minRatio = 2.0,
     int alphaThreshold = 8,
   }) {
-    final backgroundLuminance = _relativeLuminance(
+    final backgroundLuminance = relativeLuminance(
       background.r.toInt(),
       background.g.toInt(),
       background.b.toInt(),
@@ -120,7 +171,7 @@ class ImageUtils {
         final pixel = image.getPixel(x, y);
         if (pixel.a <= alphaThreshold) continue;
         visible++;
-        final luminance = _relativeLuminance(
+        final luminance = relativeLuminance(
           pixel.r.toInt(),
           pixel.g.toInt(),
           pixel.b.toInt(),
@@ -133,36 +184,8 @@ class ImageUtils {
     return visible == 0 ? null : low / visible;
   }
 
-  /// Returns a copy of [image] in which the neutral pixels (black, white and
-  /// grays) are inverted (black becomes white and the other way round), while
-  /// colored pixels and the alpha channel are kept. A pixel counts as neutral
-  /// when its channels differ by at most [chromaThreshold].
-  ///
-  /// [image] must be 8-bit RGBA (see [loadAndValidateIcon]).
-  static img.Image invertNeutralPixels(
-    img.Image image, {
-    int chromaThreshold = 24,
-  }) {
-    final result = img.Image.from(image);
-    for (int y = 0; y < result.height; y++) {
-      for (int x = 0; x < result.width; x++) {
-        final pixel = result.getPixel(x, y);
-        if (pixel.a == 0) continue;
-        final r = pixel.r.toInt();
-        final g = pixel.g.toInt();
-        final b = pixel.b.toInt();
-        final chroma =
-            math.max(r, math.max(g, b)) - math.min(r, math.min(g, b));
-        if (chroma <= chromaThreshold) {
-          result.setPixelRgba(x, y, 255 - r, 255 - g, 255 - b, pixel.a);
-        }
-      }
-    }
-    return result;
-  }
-
   /// WCAG relative luminance of an sRGB color (0 = black, 1 = white).
-  static double _relativeLuminance(int r, int g, int b) {
+  static double relativeLuminance(int r, int g, int b) {
     double channel(int value) {
       final v = value / 255;
       return v <= 0.03928

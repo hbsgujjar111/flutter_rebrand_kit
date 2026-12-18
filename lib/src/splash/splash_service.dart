@@ -5,6 +5,7 @@ import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 
 import '../utils/android_resources.dart';
+import '../utils/dark_logo.dart';
 import '../utils/image_utils.dart';
 import '../utils/logger.dart';
 
@@ -69,6 +70,10 @@ class SplashService {
   /// [darkImagePath] / [darkHexColor] add a dark-mode variant, and
   /// [brandingImagePath] (with an optional [brandingDarkImagePath]) adds a
   /// footer image.
+  ///
+  /// With a dark color but no dark image, the logo is adapted for that color
+  /// according to [darkLogoStyle], so parts that would disappear on it (for
+  /// example black or navy) stay visible.
   static List<String> generateNativeSplash(
     String imagePath,
     String hexColor, {
@@ -76,6 +81,7 @@ class SplashService {
     String? darkHexColor,
     String? brandingImagePath,
     String? brandingDarkImagePath,
+    DarkLogoStyle darkLogoStyle = DarkLogoStyle.auto,
   }) {
     final colorHex = ImageUtils.normalizeHex(hexColor);
     final darkHex = darkHexColor == null
@@ -83,9 +89,24 @@ class SplashService {
         : ImageUtils.normalizeHex(darkHexColor);
 
     final logo = ImageUtils.loadAndValidateIcon(imagePath);
-    final darkLogo = darkImagePath == null
+    var darkLogo = darkImagePath == null
         ? null
         : ImageUtils.loadAndValidateIcon(darkImagePath);
+    if (darkLogo == null && darkHex != null) {
+      final adapted = DarkLogo.adapt(
+        logo,
+        ImageUtils.parseHexColor(darkHex),
+        darkLogoStyle,
+      );
+      if (!identical(adapted, logo)) {
+        darkLogo = adapted;
+        Logger.warn(
+          'Dark splash: the logo was adjusted so it stays visible on '
+          '$darkHex (dark_logo_style: ${darkLogoStyle.name}). Set '
+          '"splash_dark_image" to use your own dark logo.',
+        );
+      }
+    }
 
     img.Image? branding;
     img.Image? darkBranding;
@@ -636,9 +657,9 @@ $branding</layer-list>
       }
     }
     if (removedLeftovers) {
-      Logger.subStep(
+      Logger.warn(
         'Removed flutter_native_splash leftovers (LaunchBackground image view '
-        'and asset) that covered the splash color',
+        'and asset) that covered the splash color.',
       );
     }
 

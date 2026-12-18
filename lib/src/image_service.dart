@@ -10,6 +10,7 @@ import 'icons/notification_icon_generator.dart';
 import 'icons/web_icon_generator.dart';
 import 'icons/windows_icon_generator.dart';
 import 'marketing/play_store_generator.dart';
+import 'utils/dark_logo.dart';
 import 'utils/image_utils.dart';
 
 /// Orchestrator service for generating icons, notification silhouettes, and marketing graphics.
@@ -27,11 +28,16 @@ class ImageService {
   /// Platforms whose root folder (`android/`, `ios/`, `macos/`, `web/`,
   /// `windows/`, `linux/`) does not exist are skipped, so no stray folders are
   /// created.
+  ///
+  /// [darkIconPath] is the logo for the iOS Dark icon. Without it, the main
+  /// logo is adapted for the dark canvas according to [darkLogoStyle].
   static List<String> generateLauncherIcons({
     required String iconPath,
     required String bgColorHex,
     String? bgImagePath,
     String? monochromeIconPath,
+    String? darkIconPath,
+    DarkLogoStyle darkLogoStyle = DarkLogoStyle.auto,
   }) {
     final baseImage = ImageUtils.loadAndValidateIcon(iconPath);
     final bgRgb = ImageUtils.parseHexColor(bgColorHex);
@@ -45,6 +51,18 @@ class ImageService {
     if (monochromeIconPath != null) {
       customMonochrome = ImageUtils.loadAndValidateIcon(monochromeIconPath);
     }
+
+    final darkImage = darkIconPath == null
+        ? null
+        : ImageUtils.loadAndValidateIcon(darkIconPath);
+
+    // iOS and macOS icons are full-bleed: trim the transparent margins and
+    // pad the logo by 10% so it is not touching the edge (opaque masters are
+    // treated as finished icons and kept as they are).
+    final fullBleedImage = ImageUtils.padForFullBleed(baseImage);
+    final fullBleedDarkImage = darkImage == null
+        ? null
+        : ImageUtils.padForFullBleed(darkImage);
 
     final generated = <String>[];
 
@@ -61,16 +79,18 @@ class ImageService {
 
     if (Directory('ios').existsSync()) {
       IosIconGenerator.generate(
-        baseImage: baseImage,
+        baseImage: fullBleedImage,
         bgImage: bgImage,
         bgRgb: bgRgb,
+        darkImage: fullBleedDarkImage,
+        darkLogoStyle: darkLogoStyle,
       );
       generated.add('iOS');
     }
 
     if (Directory('macos').existsSync()) {
       MacOsIconGenerator.generate(
-        baseImage: baseImage,
+        baseImage: fullBleedImage,
         bgImage: bgImage,
         bgRgb: bgRgb,
       );

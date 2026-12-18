@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 
-import '../utils/image_utils.dart';
+import '../utils/dark_logo.dart';
 import '../utils/logger.dart';
 
 /// Generator for the iOS AppIcon catalog: the full iPhone/iPad icon set plus
@@ -38,16 +38,17 @@ class IosIconGenerator {
   /// Canvas of the Dark icon.
   static final img.ColorRgb8 _darkCanvasColor = img.ColorRgb8(26, 26, 26);
 
-  /// A logo counts as too dark when more than this share of its visible
-  /// pixels has a contrast ratio below 2:1 against the dark canvas.
-  static const double _tooDarkShare = 0.5;
-
   /// Generates the light catalog, the 1024px Dark and Tinted icons, and
   /// `Contents.json`.
+  ///
+  /// The Dark icon uses [darkImage] when given. Otherwise [baseImage] is
+  /// adapted for the dark canvas according to [darkLogoStyle].
   static void generate({
     required img.Image baseImage,
     img.Image? bgImage,
     required img.ColorRgb8 bgRgb,
+    img.Image? darkImage,
+    DarkLogoStyle darkLogoStyle = DarkLogoStyle.auto,
   }) {
     final iosDir = Directory(
       p.join('ios', 'Runner', 'Assets.xcassets', 'AppIcon.appiconset'),
@@ -87,22 +88,19 @@ class IosIconGenerator {
     }
 
     // 2. iOS 18 Dark: the logo on a dark canvas (1024px, as Xcode expects).
-    // A mostly dark logo (for example black) would disappear on it, so its
-    // neutral pixels (black, white, grays) are inverted for this icon.
-    final lowContrast = ImageUtils.lowContrastShare(
-      baseImage,
-      _darkCanvasColor,
-    );
-    final logoTooDark = lowContrast != null && lowContrast > _tooDarkShare;
-    if (logoTooDark) {
-      Logger.warn(
-        'iOS Dark icon: the logo is mostly dark and would disappear on '
-        '#1A1A1A, so its black and gray tones are inverted for the Dark icon.',
-      );
+    // Without a dark image, the logo is adapted so that parts that would
+    // disappear on the dark canvas (for example black or navy) stay visible.
+    var darkLogo = darkImage ?? baseImage;
+    if (darkImage == null) {
+      darkLogo = DarkLogo.adapt(baseImage, _darkCanvasColor, darkLogoStyle);
+      if (!identical(darkLogo, baseImage)) {
+        Logger.warn(
+          'iOS Dark icon: the logo was adjusted so it stays visible on '
+          '#1A1A1A (dark_logo_style: ${darkLogoStyle.name}). Set '
+          '"launcher_icon_dark_image" to use your own Dark icon logo.',
+        );
+      }
     }
-    final darkLogo = logoTooDark
-        ? ImageUtils.invertNeutralPixels(baseImage)
-        : baseImage;
     final darkCanvas = img.Image(width: 1024, height: 1024);
     img.fill(darkCanvas, color: _darkCanvasColor);
     img.compositeImage(
